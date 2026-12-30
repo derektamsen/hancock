@@ -1,6 +1,7 @@
 package awsurl
 
 import (
+	"errors"
 	"log"
 	"time"
 
@@ -23,10 +24,13 @@ func (s *S3Session) s3signer(obj string, s3Bucket string, presignTime int) (stri
 		Bucket: aws.String(s3Bucket),
 		Key:    aws.String(obj),
 	})
+	if req == nil {
+		return "", errors.New("failed to create sign request")
+	}
 	urlStr, err := req.Presign(time.Duration(presignTime) * time.Minute)
-
 	if err != nil {
 		log.Println("Failed to sign request", err)
+		return "", err
 	}
 
 	log.Println("Signed URL: ", urlStr)
@@ -38,8 +42,8 @@ func (s *S3Session) s3signer(obj string, s3Bucket string, presignTime int) (stri
 // awsRegion is the aws region the s3 bucket resides
 // s3Bucket is the s3Bucket the object is located
 // presignTime is the length of time the presignedURL is good for in minutes
-// Returns the signed url as a string.
-func S3PreSign(obj string, s3Bucket string, presignTime int) string {
+// Returns the signed url, or an error if signing fails.
+func S3PreSign(obj string, s3Bucket string, presignTime int) (string, error) {
 	sess := session.Must(session.NewSession())
 
 	region, err := s3manager.GetBucketRegion(
@@ -50,6 +54,7 @@ func S3PreSign(obj string, s3Bucket string, presignTime int) string {
 	)
 	if err != nil {
 		log.Println("failed to get bucket region", err)
+		return "", err
 	}
 
 	s3Client := s3.New(sess, &aws.Config{
@@ -58,6 +63,5 @@ func S3PreSign(obj string, s3Bucket string, presignTime int) string {
 
 	svc := S3Session{s3Client}
 
-	urlStr, _ := svc.s3signer(obj, s3Bucket, presignTime)
-	return urlStr
+	return svc.s3signer(obj, s3Bucket, presignTime)
 }

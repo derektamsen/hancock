@@ -19,14 +19,28 @@ var config struct {
 	AWSSvc      string `short:"s" default:"s3" desc:"service to generate presigned url for"`
 }
 
+var presignS3 = awsurl.S3PreSign
+
 // httpHandler signs urls using awsurl.S3PreSign then redirects the user to the new location
 func httpHandler(w http.ResponseWriter, r *http.Request) {
-	var presignedURL string
+	var (
+		presignedURL string
+		err          error
+	)
 	switch config.AWSSvc {
 	case "s3":
-		presignedURL = awsurl.S3PreSign(r.URL.Path[1:], config.S3Bucket, config.PresignTime)
+		presignedURL, err = presignS3(r.URL.Path[1:], config.S3Bucket, config.PresignTime)
 	default:
-		log.Fatal("AWS Service not supported: ", config.AWSSvc)
+		log.Println("AWS Service not supported:", config.AWSSvc)
+		http.Error(w, "AWS service not supported", http.StatusInternalServerError)
+		return
+	}
+	if err != nil || presignedURL == "" {
+		if err != nil {
+			log.Println("failed to presign url", err)
+		}
+		http.Error(w, "failed to sign url", http.StatusInternalServerError)
+		return
 	}
 
 	http.Redirect(w, r, presignedURL, http.StatusFound)
