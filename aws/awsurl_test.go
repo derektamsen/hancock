@@ -12,11 +12,14 @@ type mockS3Session struct {
 
 func TestS3PreSign(t *testing.T) {
 	obj := "/this-is-a-test-file"
-	bucket := "test-bucket"
+	bucket := ""
 	time := 5
 
 	// mockSession := &mockS3Session{}
 
-	S3PreSign(obj, bucket, time)
+	url, err := S3PreSign(obj, bucket, time)
+	if err == nil {
+		t.Fatalf("expected signing error, got url %q", url)
+	}
 	// mockSession.s3signer(obj, bucket, time)
 }
